@@ -83,10 +83,6 @@ export interface OrganizationUsageTransaction {
 	userId: string
 }
 
-/**
- * An organization that has remote config enabled, returned by
- * GET /api/v1/users/me/remote-config.
- */
 export interface UserRemoteConfigOrganization {
 	organizationId: string
 	name: string
