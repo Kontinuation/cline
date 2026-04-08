@@ -1,5 +1,6 @@
 import axios, { AxiosRequestConfig, AxiosResponse } from "axios"
 import { Controller } from "@/core/controller"
+import { ClineAccountService } from "@/services/account/ClineAccountService"
 import { buildBasicClineHeaders } from "@/services/EnvUtils"
 import { getAxiosSettings } from "@/shared/net"
 import { Logger } from "@/shared/services/Logger"
@@ -38,17 +39,14 @@ function parseApiKeys(value: string): APIKeySettings {
 async function makeAuthenticatedRequest<T>(endpoint: string, organizationId: string): Promise<T> {
 	const authService = AuthService.getInstance()
 
-	// Get authentication token
 	const authToken = await authService.getAuthToken()
 	if (!authToken) {
 		throw new Error("No Cline account auth token found")
 	}
 
-	// Construct URL by replacing {id} placeholder with organizationId
 	const apiEndpoint = endpoint.replace("{id}", organizationId)
 	const url = new URL(apiEndpoint, ClineEnv.config().apiBaseUrl).toString()
 
-	// Make authenticated request
 	const requestConfig: AxiosRequestConfig = {
 		headers: {
 			Authorization: `Bearer ${authToken}`,
@@ -68,18 +66,15 @@ async function makeAuthenticatedRequest<T>(endpoint: string, organizationId: str
 		...requestConfig,
 	})
 
-	// Validate response status
 	const status = response.status
 	if (status < 200 || status >= 300) {
 		throw new Error(`Request to ${apiEndpoint} failed with status ${status}`)
 	}
 
-	// Validate response structure
 	if (!response.data || !response.data.success) {
 		throw new Error(`API error: ${response.data?.error || "Unknown error"}`)
 	}
 
-	// Extract and return data
 	const data = response.data.data
 	if (!data) {
 		throw new Error(`No data returned from ${apiEndpoint}`)
@@ -97,34 +92,28 @@ async function makeAuthenticatedRequest<T>(endpoint: string, organizationId: str
  */
 async function fetchRemoteConfigForOrganization(organizationId: string): Promise<RemoteConfig | undefined> {
 	try {
-		// Fetch config data using helper
 		const configData = await makeAuthenticatedRequest<{ value: string; enabled: boolean }>(
 			CLINE_API_ENDPOINT.REMOTE_CONFIG,
 			organizationId,
 		)
 
-		// Check if config is enabled
 		if (!configData.enabled) {
 			// Clear the remote config from the on-disk cache if it exists
 			await deleteRemoteConfigFromCache(organizationId)
 			return undefined
 		}
 
-		// Parse the JSON-encoded Value field
 		const parsedConfig = JSON.parse(configData.value)
 
-		// Validate against schema
 		const validatedConfig = RemoteConfigSchema.parse(parsedConfig)
 
 		return validatedConfig
 	} catch (error) {
 		Logger.error(`Failed to fetch remote config for organization ${organizationId}:`, error)
 
-		// Try to fall back to cached config
 		const cachedConfig = await readRemoteConfigFromCache(organizationId)
 		if (cachedConfig) {
 			try {
-				// Validate cached config against schema
 				const validatedCachedConfig = RemoteConfigSchema.parse(cachedConfig)
 				return validatedCachedConfig
 			} catch (validationError) {
@@ -145,10 +134,8 @@ async function fetchRemoteConfigForOrganization(organizationId: string): Promise
  */
 async function fetchApiKeysForOrganization(organizationId: string): Promise<APIKeySettings> {
 	try {
-		// Fetch API keys string using helper
 		const response = await makeAuthenticatedRequest<{ providerApiKeys: string }>(CLINE_API_ENDPOINT.API_KEYS, organizationId)
 
-		// Parse and return API keys
 		return parseApiKeys(response?.providerApiKeys)
 	} catch (error) {
 		Logger.error(`Failed to fetch API keys for organization ${organizationId}:`, error)
@@ -157,32 +144,53 @@ async function fetchApiKeysForOrganization(organizationId: string): Promise<APIK
 }
 
 /**
- * Scans all user organizations to find the first one with an enabled remote configuration.
- *
- * @returns Object containing the organization ID and config, or undefined if none found
+ * Module-level switch tracker to prevent duplicate "fetch → switch → re-fetch"
+ * churn while still allowing retries after a failed switch.
  */
-async function findOrganizationWithRemoteConfig(): Promise<{ organizationId: string; config: RemoteConfig } | undefined> {
-	const authService = AuthService.getInstance()
+let _switchInFlight:
+	| {
+			organizationId: string
+			promise: Promise<void>
+	  }
+	| undefined
 
-	// Get all user organizations from cached auth info
-	const userOrganizations = authService.getUserOrganizations()
+/**
+ * Uses the user-level remote-config discovery endpoint to find the best organization
+ * with remote config enabled, respecting local admin/owner opt-out.
+ *
+ * Algorithm:
+ * 1. Call GET /api/v1/users/me/remote-config for discovery.
+ * 2. If backend returns no config (null data), no org has remote config → return undefined.
+ * 3. Use the backend-selected org if it is locally allowed (not opted-out by admin/owner).
+ *    In this case, return the config value from discovery to avoid a redundant API call.
+ * 4. If the selected org is locally opted-out, iterate the returned organizations list
+ *    and pick the first one that is locally allowed (no configValue — must be fetched separately).
+ * 5. If no org is locally allowed, return undefined.
+ *
+ * @returns Object containing the chosen organizationId and optional configValue, or undefined if none qualify.
+ */
+export async function discoverRemoteConfigOrg(): Promise<{ organizationId: string; configValue?: string } | undefined> {
+	const accountService = ClineAccountService.getInstance()
 
-	if (!userOrganizations || userOrganizations.length === 0) {
+	const discovery = await accountService.fetchUserRemoteConfig()
+	if (!discovery || !discovery.enabled) {
 		return undefined
 	}
 
-	// Scan each organization for remote config
-	for (const org of userOrganizations) {
-		if (!isRemoteConfigEnabled(org.organizationId)) {
-			continue
-		}
+	// Check the backend-selected org first — include configValue since it matches this org
+	if (isRemoteConfigEnabled(discovery.organizationId)) {
+		return { organizationId: discovery.organizationId, configValue: discovery.value }
+	}
 
-		const remoteConfig = await fetchRemoteConfigForOrganization(org.organizationId)
-
-		if (remoteConfig) {
-			return {
-				organizationId: org.organizationId,
-				config: remoteConfig,
+	// Backend-selected org is locally opted-out; scan the organizations list.
+	// No configValue here — discovery value is for a different org.
+	if (discovery.organizations) {
+		for (const org of discovery.organizations) {
+			if (org.organizationId === discovery.organizationId) {
+				continue // already checked above
+			}
+			if (isRemoteConfigEnabled(org.organizationId)) {
+				return { organizationId: org.organizationId }
 			}
 		}
 	}
@@ -192,7 +200,7 @@ async function findOrganizationWithRemoteConfig(): Promise<{ organizationId: str
 
 /**
  * Ensures the user is in the correct organization with remote configuration enabled.
- * Automatically switches to the organization if needed and applies the remote config.
+ * Uses the user-level discovery endpoint instead of sequential per-org probing.
  *
  * @param controller The controller instance
  * @returns RemoteConfig if found and applied, undefined otherwise
@@ -201,29 +209,67 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<
 	const authService = AuthService.getInstance()
 
 	try {
-		// Find an organization with remote config
-		const result = await findOrganizationWithRemoteConfig()
+		// Step 1: Discover which org to use via user-level endpoint
+		const discovered = await discoverRemoteConfigOrg()
 
-		if (!result) {
+		if (!discovered) {
 			clearRemoteConfig()
 			controller.postStateToWebview()
 			return undefined
 		}
 
-		const { organizationId, config } = result
+		const { organizationId, configValue } = discovered
 
-		// Check if we need to switch organizations
-		const currentActiveOrgId = authService.getActiveOrganizationId()
-		if (currentActiveOrgId !== organizationId) {
-			await controller.accountService.switchAccount(organizationId)
+		// Step 2: Parse the config value from discovery if available (avoids an extra
+		// API call when the backend-selected org was accepted directly). Falls back to
+		// the dedicated org-level endpoint when the value is unavailable (local opt-out
+		// fallback chose a different org) or when parsing fails.
+		let remoteConfig: RemoteConfig | undefined
+		if (configValue) {
+			try {
+				remoteConfig = RemoteConfigSchema.parse(JSON.parse(configValue))
+			} catch {
+				remoteConfig = await fetchRemoteConfigForOrganization(organizationId)
+			}
+		} else {
+			remoteConfig = await fetchRemoteConfigForOrganization(organizationId)
 		}
 
+		if (!remoteConfig) {
+			clearRemoteConfig()
+			controller.postStateToWebview()
+			return undefined
+		}
+
+		// Step 3: Switch accounts only if the chosen org differs from the current active org.
+		// If a switch to the same org is already in flight, re-entrant fetches wait for it
+		// instead of starting another switch or suppressing future retries after failures.
+		const currentActiveOrgId = authService.getActiveOrganizationId()
+		if (currentActiveOrgId !== organizationId) {
+			if (_switchInFlight?.organizationId === organizationId) {
+				await _switchInFlight.promise
+			} else {
+				const switchPromise = controller.accountService.switchAccount(organizationId)
+				_switchInFlight = {
+					organizationId,
+					promise: switchPromise,
+				}
+				try {
+					await switchPromise
+				} finally {
+					if (_switchInFlight?.promise === switchPromise) {
+						_switchInFlight = undefined
+					}
+				}
+			}
+		}
+
+		// Step 4: Fetch and store API keys for configured providers
 		const configuredApiKeys: ConfiguredAPIKeys = {}
-		// Fetch and store API keys for configured providers
-		const hasConfiguredProviders = config.providerSettings && Object.keys(config.providerSettings).length > 0
+		const hasConfiguredProviders = remoteConfig.providerSettings && Object.keys(remoteConfig.providerSettings).length > 0
 		if (hasConfiguredProviders) {
 			const apiKeys = await fetchApiKeysForOrganization(organizationId)
-			if (config.providerSettings?.LiteLLM) {
+			if (remoteConfig.providerSettings?.LiteLLM) {
 				if (apiKeys.litellm) {
 					configuredApiKeys["litellm"] = true
 					controller.stateManager.setSecret("remoteLiteLlmApiKey", apiKeys.litellm)
@@ -237,16 +283,18 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<
 			controller.stateManager.setSecret("remoteLiteLlmApiKey", undefined)
 		}
 
-		// Cache and apply the remote config
-		await writeRemoteConfigToCache(organizationId, config)
+		// Step 5: Cache and apply the remote config.
+		// Re-check isRemoteConfigEnabled because the user may have toggled the
+		// opt-out setting via the webview while Steps 2–4 were in flight.
+		await writeRemoteConfigToCache(organizationId, remoteConfig)
 		if (isRemoteConfigEnabled(organizationId)) {
-			await applyRemoteConfig(config, configuredApiKeys, controller.mcpHub)
+			await applyRemoteConfig(remoteConfig, configuredApiKeys, controller.mcpHub)
 		} else {
 			clearRemoteConfig()
 		}
 		controller.postStateToWebview()
 
-		return config
+		return remoteConfig
 	} catch (error) {
 		Logger.error("Failed to ensure user in organization with remote config:", error)
 		return undefined
@@ -255,8 +303,9 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<
 
 /**
  * Main entry point for fetching remote configuration.
- * Scans all user organizations, switches to the one with remote config if found,
- * and applies the configuration.
+ * Uses the user-level discovery endpoint (GET /api/v1/users/me/remote-config)
+ * to find the right org in a single call, then fetches the full config and API keys
+ * only for the chosen org.
  *
  * It catches any exceptions, logs them and does not propagate them to the caller.
  *

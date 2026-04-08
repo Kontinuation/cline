@@ -83,5 +83,27 @@ export interface OrganizationUsageTransaction {
 	userId: string
 }
 
+/**
+ * An organization that has remote config enabled, returned by
+ * GET /api/v1/users/me/remote-config.
+ */
+export interface UserRemoteConfigOrganization {
+	organizationId: string
+	name: string
+}
+
+/**
+ * Response from GET /api/v1/users/me/remote-config.
+ * The backend selects the user's active org if it has remote config enabled,
+ * otherwise falls back to the first enabled org (enterprise orgs sorted first).
+ */
+export interface UserRemoteConfigDiscoveryResponse {
+	organizationId: string
+	value: string
+	enabled: boolean
+	/** Optional for backward compat with older backends */
+	organizations?: UserRemoteConfigOrganization[]
+}
+
 // Used in cline.ts provider and in webview-ui/src/components/chat/ChatRow.tsx to display the login button
 export const CLINE_ACCOUNT_AUTH_ERROR_MESSAGE = "Unauthorized: Please sign in to Cline before trying again."
