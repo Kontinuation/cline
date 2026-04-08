@@ -154,21 +154,6 @@ let _switchInFlight:
 	  }
 	| undefined
 
-/**
- * Uses the user-level remote-config discovery endpoint to find the best organization
- * with remote config enabled, respecting local admin/owner opt-out.
- *
- * Algorithm:
- * 1. Call GET /api/v1/users/me/remote-config for discovery.
- * 2. If backend returns no config (null data), no org has remote config → return undefined.
- * 3. Use the backend-selected org if it is locally allowed (not opted-out by admin/owner).
- *    In this case, return the config value from discovery to avoid a redundant API call.
- * 4. If the selected org is locally opted-out, iterate the returned organizations list
- *    and pick the first one that is locally allowed (no configValue — must be fetched separately).
- * 5. If no org is locally allowed, return undefined.
- *
- * @returns Object containing the chosen organizationId and optional configValue, or undefined if none qualify.
- */
 export async function discoverRemoteConfigOrg(): Promise<{ organizationId: string; configValue?: string } | undefined> {
 	const accountService = ClineAccountService.getInstance()
 
@@ -177,13 +162,10 @@ export async function discoverRemoteConfigOrg(): Promise<{ organizationId: strin
 		return undefined
 	}
 
-	// Check the backend-selected org first — include configValue since it matches this org
 	if (isRemoteConfigEnabled(discovery.organizationId)) {
 		return { organizationId: discovery.organizationId, configValue: discovery.value }
 	}
 
-	// Backend-selected org is locally opted-out; scan the organizations list.
-	// No configValue here — discovery value is for a different org.
 	if (discovery.organizations) {
 		for (const org of discovery.organizations) {
 			if (org.organizationId === discovery.organizationId) {
@@ -220,10 +202,7 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<
 
 		const { organizationId, configValue } = discovered
 
-		// Step 2: Parse the config value from discovery if available (avoids an extra
-		// API call when the backend-selected org was accepted directly). Falls back to
-		// the dedicated org-level endpoint when the value is unavailable (local opt-out
-		// fallback chose a different org) or when parsing fails.
+		// Step 2: Parse config from discovery value, or fetch from org endpoint as fallback.
 		let remoteConfig: RemoteConfig | undefined
 		if (configValue) {
 			try {
@@ -242,8 +221,6 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<
 		}
 
 		// Step 3: Switch accounts only if the chosen org differs from the current active org.
-		// If a switch to the same org is already in flight, re-entrant fetches wait for it
-		// instead of starting another switch or suppressing future retries after failures.
 		const currentActiveOrgId = authService.getActiveOrganizationId()
 		if (currentActiveOrgId !== organizationId) {
 			if (_switchInFlight?.organizationId === organizationId) {
@@ -301,19 +278,6 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<
 	}
 }
 
-/**
- * Main entry point for fetching remote configuration.
- * Uses the user-level discovery endpoint (GET /api/v1/users/me/remote-config)
- * to find the right org in a single call, then fetches the full config and API keys
- * only for the chosen org.
- *
- * It catches any exceptions, logs them and does not propagate them to the caller.
- *
- * This function is called periodically to ensure users stay in
- * organizations with remote configuration enabled.
- *
- * @param controller The controller instance
- */
 export async function fetchRemoteConfig(controller: Controller) {
 	try {
 		await ensureUserInOrgWithRemoteConfig(controller)

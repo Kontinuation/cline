@@ -88,16 +88,10 @@ export interface UserRemoteConfigOrganization {
 	name: string
 }
 
-/**
- * Response from GET /api/v1/users/me/remote-config.
- * The backend selects the user's active org if it has remote config enabled,
- * otherwise falls back to the first enabled org (enterprise orgs sorted first).
- */
 export interface UserRemoteConfigDiscoveryResponse {
 	organizationId: string
 	value: string
 	enabled: boolean
-	/** Optional for backward compat with older backends */
 	organizations?: UserRemoteConfigOrganization[]
 }
 

@@ -239,14 +239,6 @@ export class ClineAccountService {
 		}
 	}
 
-	/**
-	 * Fetches the user-level remote config discovery response.
-	 * Returns the backend-selected org, its config value, and the full list of
-	 * remote-config-enabled organizations so the client can apply local opt-out logic.
-	 *
-	 * GET /api/v1/users/me/remote-config
-	 * @returns UserRemoteConfigDiscoveryResponse or undefined if failed / no config found
-	 */
 	async fetchUserRemoteConfig(): Promise<UserRemoteConfigDiscoveryResponse | undefined> {
 		try {
 			const data = await this.authenticatedRequest<UserRemoteConfigDiscoveryResponse | null>(
