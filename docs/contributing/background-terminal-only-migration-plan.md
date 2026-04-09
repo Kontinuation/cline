@@ -250,16 +250,16 @@ Once proto or state schema changes are made, regenerate generated artifacts inst
 
 These decisions should be explicitly agreed on before implementation gets deep.
 
-- [ ] **Decision:** Is background execution the only command runtime in VS Code, with no user toggle back to IDE execution?
-- [ ] **Decision:** What should happen to `defaultTerminalProfile`?
+- [x] **Decision:** Is background execution the only command runtime in VS Code, with no user toggle back to IDE execution?
+- [x] **Decision:** What should happen to `defaultTerminalProfile`?
   - remove it entirely
   - keep it but reinterpret it for the standalone runtime
   - reimplement true profile-to-shell resolution for background execution
-- [ ] **Decision:** What should happen to `shellIntegrationTimeout`?
+- [x] **Decision:** What should happen to `shellIntegrationTimeout`?
   - remove it entirely
   - keep it temporarily for compatibility
-- [ ] **Decision:** Should terminal-helper features such as `executeCommandInTerminal` remain if they are not part of the main command-execution path?
-- [ ] **Decision:** Are we comfortable with the background runtime using system/login shell semantics rather than VS Code integrated-terminal semantics?
+- [x] **Decision:** Should terminal-helper features such as `executeCommandInTerminal` remain if they are not part of the main command-execution path?
+- [x] **Decision:** Are we comfortable with the background runtime using system/login shell semantics rather than VS Code integrated-terminal semantics?
 
 Recommended default answers for this migration:
 
@@ -277,7 +277,7 @@ Recommended default answers for this migration:
 
 Goal: lock down the product decisions and create a safe execution order.
 
-- [ ] Confirm the decisions listed above
+- [x] Confirm the decisions listed above
 - [ ] Share this plan with the team and identify owners for runtime, UI, docs, and test work
 - [ ] Decide whether the migration will ship behind a short-lived internal branch only, or behind a temporary hidden flag during rollout
 
@@ -702,7 +702,7 @@ If there are changes in standalone/runtime packaging behavior, consider:
 
 ### Verification status
 
-Automated verification so far includes regenerated proto artifacts, repo-wide typechecking, lint, the full unit suite, CLI unit/build coverage, a repaired install-script smoke test, a successful built-CLI help invocation, a successful webview test run after fixing the `totalTasksSize` regression uncovered during broader verification, a targeted `src/integrations/terminal/CommandOrchestrator.test.ts` pass after the final telemetry/orchestrator cleanup, and a successful `compile-standalone` build/package pass.
+Automated verification so far includes regenerated proto artifacts, repo-wide typechecking, lint, the full unit suite, CLI unit/build coverage, a repaired install-script smoke test, a successful built-CLI help invocation, a successful webview test run after fixing the `totalTasksSize` regression uncovered during broader verification, targeted `src/integrations/terminal/CommandOrchestrator.test.ts` coverage for exit-status reporting, timeout-to-background handoff, and UI-triggered cancellation, and a successful `compile-standalone` build/package pass.
 
 The current `npm run test:integration` command also exits successfully, but it presently reports `0 passing`, so it should be treated as an extension-host smoke launch rather than meaningful behavioral coverage for this migration.
 
