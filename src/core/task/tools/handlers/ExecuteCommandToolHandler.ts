@@ -113,7 +113,9 @@ export class ExecuteCommandToolHandler implements IFullyManagedTool {
 
 		config.taskState.consecutiveMistakeCount = 0
 
-		// The unified terminal runtime always supports managed command timeouts.
+		// The unified terminal runtime always uses managed command timeouts.
+		// Commands without an explicit timeout now receive the default or long-running timeout policy
+		// instead of running indefinitely under the removed VS Code foreground-terminal path.
 		timeoutSeconds = resolveCommandTimeoutSeconds(command, timeoutParam, true)
 
 		// Pre-process command for certain models

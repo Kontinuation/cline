@@ -38,6 +38,9 @@ enum ClineAsk {
 
 // Enum for ClineSay types
 enum ClineSay {
+  reserved 13; // was SHELL_INTEGRATION_WARNING
+  reserved "SHELL_INTEGRATION_WARNING";
+
   TASK = 0;
   ERROR = 1;
   API_REQ_STARTED = 2;

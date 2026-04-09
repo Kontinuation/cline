@@ -134,7 +134,7 @@ async function main(): Promise<void> {
 
 	if (fs.existsSync(packagedNativeNodeModulesDir)) {
 		fs.mkdirSync(packagedNodeModulesDir, { recursive: true })
-		execSync(`cp -R "${packagedNativeNodeModulesDir}/." "${packagedNodeModulesDir}/"`, { stdio: "inherit" })
+		fs.cpSync(packagedNativeNodeModulesDir, packagedNodeModulesDir, { recursive: true, force: true })
 		console.log(`Installed platform-native modules into: ${packagedNodeModulesDir}`)
 	}
 

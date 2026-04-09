@@ -73,6 +73,8 @@ Run a command:
 </execute_command>
 ```
 
+`execute_command` now always runs through Cline's managed background-terminal runtime. If you do not provide an explicit timeout, Cline applies its standard timeout policy automatically: short commands get a default timeout, while known long-running command families get a longer timeout before they transition into background tracking.
+
 ## Browser Operations
 
 | Tool | Description |
