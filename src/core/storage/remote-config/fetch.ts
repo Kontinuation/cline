@@ -154,7 +154,7 @@ let _switchInFlight:
 	  }
 	| undefined
 
-export async function discoverRemoteConfigOrg(): Promise<{ organizationId: string; configValue?: string } | undefined> {
+export async function discoverRemoteConfigOrg(): Promise<{ organizationId: string } | undefined> {
 	const accountService = ClineAccountService.getInstance()
 
 	const discovery = await accountService.fetchUserRemoteConfig()
@@ -163,7 +163,7 @@ export async function discoverRemoteConfigOrg(): Promise<{ organizationId: strin
 	}
 
 	if (isRemoteConfigEnabled(discovery.organizationId)) {
-		return { organizationId: discovery.organizationId, configValue: discovery.value }
+		return { organizationId: discovery.organizationId }
 	}
 
 	if (discovery.organizations) {
@@ -184,10 +184,16 @@ export async function discoverRemoteConfigOrg(): Promise<{ organizationId: strin
  * Ensures the user is in the correct organization with remote configuration enabled.
  * Uses the user-level discovery endpoint instead of sequential per-org probing.
  *
+ * Flow: discover target org → switch if needed → re-enter once to resolve config.
+ * The explicit re-entry after switching ensures post-switch state is settled before
+ * fetching and applying the org-level config.
+ *
  * @param controller The controller instance
+ * @param hasReentered Safety guard — true on the second pass after an account switch,
+ *                     prevents unbounded recursion if the switch didn't take effect.
  * @returns RemoteConfig if found and applied, undefined otherwise
  */
-async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<RemoteConfig | undefined> {
+async function ensureUserInOrgWithRemoteConfig(controller: Controller, hasReentered = false): Promise<RemoteConfig | undefined> {
 	const authService = AuthService.getInstance()
 
 	try {
@@ -200,29 +206,20 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<
 			return undefined
 		}
 
-		const { organizationId, configValue } = discovered
+		const { organizationId } = discovered
 
-		// Step 2: Parse config from discovery value, or fetch from org endpoint as fallback.
-		let remoteConfig: RemoteConfig | undefined
-		if (configValue) {
-			try {
-				remoteConfig = RemoteConfigSchema.parse(JSON.parse(configValue))
-			} catch {
-				remoteConfig = await fetchRemoteConfigForOrganization(organizationId)
-			}
-		} else {
-			remoteConfig = await fetchRemoteConfigForOrganization(organizationId)
-		}
-
-		if (!remoteConfig) {
-			clearRemoteConfig()
-			controller.postStateToWebview()
-			return undefined
-		}
-
-		// Step 3: Switch accounts only if the chosen org differs from the current active org.
+		// Step 2: Switch accounts if the chosen org differs from the current active org,
+		// then re-enter once so post-switch state is settled before resolving config.
 		const currentActiveOrgId = authService.getActiveOrganizationId()
 		if (currentActiveOrgId !== organizationId) {
+			// Already re-entered and org still mismatched — bail to avoid a loop.
+			if (hasReentered) {
+				Logger.warn("Remote config: org mismatch persisted after account switch, skipping config resolution")
+				clearRemoteConfig()
+				controller.postStateToWebview()
+				return undefined
+			}
+
 			if (_switchInFlight?.organizationId === organizationId) {
 				await _switchInFlight.promise
 			} else {
@@ -239,6 +236,19 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<
 					}
 				}
 			}
+
+			// Explicit re-entry: run the full flow once more now that the switch
+			// has completed, so discovery and config resolution use settled state.
+			return ensureUserInOrgWithRemoteConfig(controller, true)
+		}
+
+		// Step 3: Fetch the full org-level remote config for the chosen org.
+		const remoteConfig = await fetchRemoteConfigForOrganization(organizationId)
+
+		if (!remoteConfig) {
+			clearRemoteConfig()
+			controller.postStateToWebview()
+			return undefined
 		}
 
 		// Step 4: Fetch and store API keys for configured providers
@@ -262,7 +272,7 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller): Promise<
 
 		// Step 5: Cache and apply the remote config.
 		// Re-check isRemoteConfigEnabled because the user may have toggled the
-		// opt-out setting via the webview while Steps 2–4 were in flight.
+		// opt-out setting via the webview while Steps 3–4 were in flight.
 		await writeRemoteConfigToCache(organizationId, remoteConfig)
 		if (isRemoteConfigEnabled(organizationId)) {
 			await applyRemoteConfig(remoteConfig, configuredApiKeys, controller.mcpHub)

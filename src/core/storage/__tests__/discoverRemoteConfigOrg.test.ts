@@ -47,7 +47,7 @@ describe("discoverRemoteConfigOrg", () => {
 		assert.strictEqual(result, undefined)
 	})
 
-	it("returns the backend-selected org with configValue when it is locally allowed", async () => {
+	it("returns the backend-selected org when it is locally allowed", async () => {
 		fetchUserRemoteConfigStub.resolves({
 			organizationId: "org-1",
 			value: '{"version":"v1"}',
@@ -60,7 +60,7 @@ describe("discoverRemoteConfigOrg", () => {
 		isRemoteConfigEnabledStub.withArgs("org-1").returns(true)
 
 		const result = await remoteConfigFetch.discoverRemoteConfigOrg()
-		assert.deepStrictEqual(result, { organizationId: "org-1", configValue: '{"version":"v1"}' })
+		assert.deepStrictEqual(result, { organizationId: "org-1" })
 	})
 
 	it("falls back to the next org when backend-selected org is locally opted-out", async () => {
@@ -116,7 +116,7 @@ describe("discoverRemoteConfigOrg", () => {
 		assert.deepStrictEqual(result, { organizationId: "org-3" })
 	})
 
-	it("returns the backend-selected fallback org with configValue if locally allowed", async () => {
+	it("returns the backend-selected fallback org if locally allowed", async () => {
 		fetchUserRemoteConfigStub.resolves({
 			organizationId: "org-2",
 			value: '{"version":"v1"}',
@@ -126,7 +126,7 @@ describe("discoverRemoteConfigOrg", () => {
 		isRemoteConfigEnabledStub.withArgs("org-2").returns(true)
 
 		const result = await remoteConfigFetch.discoverRemoteConfigOrg()
-		assert.deepStrictEqual(result, { organizationId: "org-2", configValue: '{"version":"v1"}' })
+		assert.deepStrictEqual(result, { organizationId: "org-2" })
 	})
 
 	it("handles empty organizations list gracefully", async () => {
@@ -174,7 +174,7 @@ describe("discoverRemoteConfigOrg", () => {
 		assert.strictEqual(result, undefined)
 	})
 
-	it("does not include configValue when falling back to a different org", async () => {
+	it("does not select the backend org when falling back to a different org", async () => {
 		fetchUserRemoteConfigStub.resolves({
 			organizationId: "org-1",
 			value: '{"version":"v1"}',
@@ -189,7 +189,6 @@ describe("discoverRemoteConfigOrg", () => {
 
 		const result = await remoteConfigFetch.discoverRemoteConfigOrg()
 		assert.deepStrictEqual(result, { organizationId: "org-2" })
-		assert.strictEqual((result as { configValue?: string }).configValue, undefined)
 	})
 })
 
@@ -211,6 +210,11 @@ describe("fetchRemoteConfig", () => {
 		sandbox.stub(remoteConfigUtils, "applyRemoteConfig").resolves()
 		sandbox.stub(remoteConfigUtils, "clearRemoteConfig")
 		sandbox.stub(diskStorage, "writeRemoteConfigToCache").resolves()
+		// fetchRemoteConfigForOrganization falls back to cache when the API call
+		// fails (no real auth in tests). Provide a valid cached config so the
+		// flow can proceed past config resolution.
+		sandbox.stub(diskStorage, "readRemoteConfigFromCache").resolves({ version: "v1" })
+		sandbox.stub(diskStorage, "deleteRemoteConfigFromCache").resolves()
 	})
 
 	afterEach(() => {
