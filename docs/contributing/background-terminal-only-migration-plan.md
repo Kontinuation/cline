@@ -377,7 +377,7 @@ Goal: delete the execution implementation that is no longer used.
 - [x] Delete `src/hosts/vscode/terminal/VscodeTerminalManager.ts`
 - [x] Delete `src/hosts/vscode/terminal/VscodeTerminalProcess.ts`
 - [x] Delete `src/hosts/vscode/terminal/VscodeTerminalRegistry.ts`
-- [ ] Delete `src/hosts/vscode/terminal/get-latest-output.ts` if no longer referenced
+- [x] Keep `src/hosts/vscode/terminal/get-latest-output.ts` because it remains referenced by terminal mention/helper flows
 - [x] Delete or update tests tied only to the removed runtime, especially `src/hosts/vscode/terminal/VscodeTerminalProcess.test.ts`
 
 ### Phase 4 status
@@ -727,7 +727,7 @@ These scenarios should be tested in VS Code after the migration.
 
 ## Manual regression checks outside VS Code
 
-- [ ] Confirm CLI / standalone still works as before
+- [x] Confirm CLI / standalone still works as before *(validated via `npm run cli:build` + `node cli/dist/cli.mjs --help` smoke run)*
 - [x] Confirm external-host / JetBrains-style flows still work as before *(automated smoke launch against packaged standalone core + mock HostBridge under supported Node 22 runtime)*
 
 ---
