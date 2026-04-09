@@ -12,11 +12,6 @@ import { APIKeySchema, type APIKeySettings, RemoteConfig, RemoteConfigSchema } f
 import { deleteRemoteConfigFromCache, readRemoteConfigFromCache, writeRemoteConfigToCache } from "../disk"
 import { applyRemoteConfig, clearRemoteConfig, isRemoteConfigEnabled } from "./utils"
 
-/**
- * Parses API keys from a JSON string response
- * @param value The JSON string containing API keys
- * @returns Parsed API key settings object
- */
 function parseApiKeys(value: string): APIKeySettings {
 	try {
 		if (!value) {
@@ -29,13 +24,6 @@ function parseApiKeys(value: string): APIKeySettings {
 	}
 }
 
-/**
- * Helper function to make authenticated requests to the Cline API
- * @param endpoint The API endpoint path (with {id} placeholder if needed)
- * @param organizationId The organization ID to replace in the endpoint
- * @returns The response data on success
- * @throws Error if the request fails or returns an error
- */
 async function makeAuthenticatedRequest<T>(endpoint: string, organizationId: string): Promise<T> {
 	const authService = AuthService.getInstance()
 
@@ -83,13 +71,6 @@ async function makeAuthenticatedRequest<T>(endpoint: string, organizationId: str
 	return data
 }
 
-/**
- * Fetches remote configuration for a specific organization from the API.
- * Falls back to cached config if the request fails.
- *
- * @param organizationId The organization ID to fetch config for
- * @returns RemoteConfig if enabled, undefined if disabled or not found
- */
 async function fetchRemoteConfigForOrganization(organizationId: string): Promise<RemoteConfig | undefined> {
 	try {
 		const configData = await makeAuthenticatedRequest<{ value: string; enabled: boolean }>(
@@ -98,7 +79,6 @@ async function fetchRemoteConfigForOrganization(organizationId: string): Promise
 		)
 
 		if (!configData.enabled) {
-			// Clear the remote config from the on-disk cache if it exists
 			await deleteRemoteConfigFromCache(organizationId)
 			return undefined
 		}
@@ -117,7 +97,6 @@ async function fetchRemoteConfigForOrganization(organizationId: string): Promise
 				const validatedCachedConfig = RemoteConfigSchema.parse(cachedConfig)
 				return validatedCachedConfig
 			} catch (validationError) {
-				// Cache validation failed - log and continue
 				Logger.error(`Cached config validation failed for organization ${organizationId}:`, validationError)
 			}
 		}
@@ -126,12 +105,6 @@ async function fetchRemoteConfigForOrganization(organizationId: string): Promise
 	}
 }
 
-/**
- * Fetches API keys for a specific organization from the API.
- *
- * @param organizationId The organization ID to fetch API keys for
- * @returns Record of API keys (e.g., { litellm: "key" }) or undefined if fetch fails
- */
 async function fetchApiKeysForOrganization(organizationId: string): Promise<APIKeySettings> {
 	try {
 		const response = await makeAuthenticatedRequest<{ providerApiKeys: string }>(CLINE_API_ENDPOINT.API_KEYS, organizationId)
@@ -143,10 +116,7 @@ async function fetchApiKeysForOrganization(organizationId: string): Promise<APIK
 	}
 }
 
-/**
- * Module-level switch tracker to prevent duplicate "fetch → switch → re-fetch"
- * churn while still allowing retries after a failed switch.
- */
+// Prevents duplicate "fetch → switch → re-fetch" churn while allowing retries after failure.
 let _switchInFlight:
 	| {
 			organizationId: string
@@ -180,24 +150,11 @@ export async function discoverRemoteConfigOrg(): Promise<{ organizationId: strin
 	return undefined
 }
 
-/**
- * Ensures the user is in the correct organization with remote configuration enabled.
- * Uses the user-level discovery endpoint instead of sequential per-org probing.
- *
- * Flow: discover target org → switch if needed → re-enter once to resolve config.
- * The explicit re-entry after switching ensures post-switch state is settled before
- * fetching and applying the org-level config.
- *
- * @param controller The controller instance
- * @param hasReentered Safety guard — true on the second pass after an account switch,
- *                     prevents unbounded recursion if the switch didn't take effect.
- * @returns RemoteConfig if found and applied, undefined otherwise
- */
+// Flow: discover target org → switch if needed → re-enter once → resolve config.
 async function ensureUserInOrgWithRemoteConfig(controller: Controller, hasReentered = false): Promise<RemoteConfig | undefined> {
 	const authService = AuthService.getInstance()
 
 	try {
-		// Step 1: Discover which org to use via user-level endpoint
 		const discovered = await discoverRemoteConfigOrg()
 
 		if (!discovered) {
@@ -207,12 +164,8 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller, hasReente
 		}
 
 		const { organizationId } = discovered
-
-		// Step 2: Switch accounts if the chosen org differs from the current active org,
-		// then re-enter once so post-switch state is settled before resolving config.
 		const currentActiveOrgId = authService.getActiveOrganizationId()
 		if (currentActiveOrgId !== organizationId) {
-			// Already re-entered and org still mismatched — bail to avoid a loop.
 			if (hasReentered) {
 				Logger.warn("Remote config: org mismatch persisted after account switch, skipping config resolution")
 				clearRemoteConfig()
@@ -237,12 +190,9 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller, hasReente
 				}
 			}
 
-			// Explicit re-entry: run the full flow once more now that the switch
-			// has completed, so discovery and config resolution use settled state.
 			return ensureUserInOrgWithRemoteConfig(controller, true)
 		}
 
-		// Step 3: Fetch the full org-level remote config for the chosen org.
 		const remoteConfig = await fetchRemoteConfigForOrganization(organizationId)
 
 		if (!remoteConfig) {
@@ -251,7 +201,6 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller, hasReente
 			return undefined
 		}
 
-		// Step 4: Fetch and store API keys for configured providers
 		const configuredApiKeys: ConfiguredAPIKeys = {}
 		const hasConfiguredProviders = remoteConfig.providerSettings && Object.keys(remoteConfig.providerSettings).length > 0
 		if (hasConfiguredProviders) {
@@ -270,9 +219,7 @@ async function ensureUserInOrgWithRemoteConfig(controller: Controller, hasReente
 			controller.stateManager.setSecret("remoteLiteLlmApiKey", undefined)
 		}
 
-		// Step 5: Cache and apply the remote config.
-		// Re-check isRemoteConfigEnabled because the user may have toggled the
-		// opt-out setting via the webview while Steps 3–4 were in flight.
+		// Re-check isRemoteConfigEnabled — user may have toggled opt-out mid-flight.
 		await writeRemoteConfigToCache(organizationId, remoteConfig)
 		if (isRemoteConfigEnabled(organizationId)) {
 			await applyRemoteConfig(remoteConfig, configuredApiKeys, controller.mcpHub)

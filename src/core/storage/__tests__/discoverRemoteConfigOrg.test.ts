@@ -99,7 +99,6 @@ describe("discoverRemoteConfigOrg", () => {
 	})
 
 	it("handles fallback org selection and still respects local opt-out", async () => {
-		// Backend selected org-2 as fallback (user's active org has no remote config)
 		fetchUserRemoteConfigStub.resolves({
 			organizationId: "org-2",
 			value: '{"version":"v1"}',
@@ -170,7 +169,6 @@ describe("discoverRemoteConfigOrg", () => {
 		isRemoteConfigEnabledStub.withArgs("org-1").returns(false)
 
 		const result = await remoteConfigFetch.discoverRemoteConfigOrg()
-		// No fallback scan possible without organizations list
 		assert.strictEqual(result, undefined)
 	})
 
@@ -210,9 +208,6 @@ describe("fetchRemoteConfig", () => {
 		sandbox.stub(remoteConfigUtils, "applyRemoteConfig").resolves()
 		sandbox.stub(remoteConfigUtils, "clearRemoteConfig")
 		sandbox.stub(diskStorage, "writeRemoteConfigToCache").resolves()
-		// fetchRemoteConfigForOrganization falls back to cache when the API call
-		// fails (no real auth in tests). Provide a valid cached config so the
-		// flow can proceed past config resolution.
 		sandbox.stub(diskStorage, "readRemoteConfigFromCache").resolves({ version: "v1" })
 		sandbox.stub(diskStorage, "deleteRemoteConfigFromCache").resolves()
 	})
@@ -283,10 +278,7 @@ describe("fetchRemoteConfig", () => {
 			postStateToWebview: sandbox.stub(),
 		}
 
-		// First fetch — switch fails but fetchRemoteConfig swallows the error
 		await remoteConfigFetch.fetchRemoteConfig(controller as any)
-
-		// Second fetch — switch should be retried (guard cleared)
 		await remoteConfigFetch.fetchRemoteConfig(controller as any)
 
 		assert.strictEqual(switchAccountStub.callCount, 2)
@@ -313,14 +305,12 @@ describe("fetchRemoteConfig", () => {
 
 		await remoteConfigFetch.fetchRemoteConfig(controller as any)
 
-		// Should not switch — already in the correct org
 		assert.strictEqual(controller.accountService.switchAccount.callCount, 0)
-		// Should still apply the config
 		assert.ok((remoteConfigUtils.applyRemoteConfig as sinon.SinonStub).calledOnce)
 	})
 
 	it("calls clearRemoteConfig when discovery returns no qualifying org", async () => {
-		fetchUserRemoteConfigStub.resolves(undefined) // no auth or no config
+		fetchUserRemoteConfigStub.resolves(undefined)
 
 		const controller = {
 			accountService: { switchAccount: sandbox.stub() },
@@ -348,8 +338,6 @@ describe("fetchRemoteConfig", () => {
 			organizations: [{ organizationId: "org-target", name: "Target Org" }],
 		} satisfies UserRemoteConfigDiscoveryResponse)
 
-		// First call (in discoverRemoteConfigOrg): allowed
-		// Second call (in step 5 re-check): user toggled opt-out mid-flight
 		isRemoteConfigEnabledStub.reset()
 		isRemoteConfigEnabledStub.onFirstCall().returns(true)
 		isRemoteConfigEnabledStub.onSecondCall().returns(false)
@@ -363,9 +351,7 @@ describe("fetchRemoteConfig", () => {
 
 		await remoteConfigFetch.fetchRemoteConfig(controller as any)
 
-		// Config was written to cache (always happens)
 		assert.ok((diskStorage.writeRemoteConfigToCache as sinon.SinonStub).calledOnce)
-		// But clearRemoteConfig was called instead of applyRemoteConfig
 		assert.ok((remoteConfigUtils.clearRemoteConfig as sinon.SinonStub).called)
 		assert.strictEqual((remoteConfigUtils.applyRemoteConfig as sinon.SinonStub).callCount, 0)
 	})
