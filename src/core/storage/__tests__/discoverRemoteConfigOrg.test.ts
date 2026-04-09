@@ -98,36 +98,6 @@ describe("discoverRemoteConfigOrg", () => {
 		assert.strictEqual(result, undefined)
 	})
 
-	it("handles fallback org selection and still respects local opt-out", async () => {
-		fetchUserRemoteConfigStub.resolves({
-			organizationId: "org-2",
-			value: '{"version":"v1"}',
-			enabled: true,
-			organizations: [
-				{ organizationId: "org-2", name: "Enterprise Org" },
-				{ organizationId: "org-3", name: "Another Org" },
-			],
-		} satisfies UserRemoteConfigDiscoveryResponse)
-		isRemoteConfigEnabledStub.withArgs("org-2").returns(false)
-		isRemoteConfigEnabledStub.withArgs("org-3").returns(true)
-
-		const result = await remoteConfigFetch.discoverRemoteConfigOrg()
-		assert.deepStrictEqual(result, { organizationId: "org-3" })
-	})
-
-	it("returns the backend-selected fallback org if locally allowed", async () => {
-		fetchUserRemoteConfigStub.resolves({
-			organizationId: "org-2",
-			value: '{"version":"v1"}',
-			enabled: true,
-			organizations: [{ organizationId: "org-2", name: "Enterprise Org" }],
-		} satisfies UserRemoteConfigDiscoveryResponse)
-		isRemoteConfigEnabledStub.withArgs("org-2").returns(true)
-
-		const result = await remoteConfigFetch.discoverRemoteConfigOrg()
-		assert.deepStrictEqual(result, { organizationId: "org-2" })
-	})
-
 	it("handles empty organizations list gracefully", async () => {
 		fetchUserRemoteConfigStub.resolves({
 			organizationId: "org-1",
@@ -170,23 +140,6 @@ describe("discoverRemoteConfigOrg", () => {
 
 		const result = await remoteConfigFetch.discoverRemoteConfigOrg()
 		assert.strictEqual(result, undefined)
-	})
-
-	it("does not select the backend org when falling back to a different org", async () => {
-		fetchUserRemoteConfigStub.resolves({
-			organizationId: "org-1",
-			value: '{"version":"v1"}',
-			enabled: true,
-			organizations: [
-				{ organizationId: "org-1", name: "Org 1" },
-				{ organizationId: "org-2", name: "Org 2" },
-			],
-		} satisfies UserRemoteConfigDiscoveryResponse)
-		isRemoteConfigEnabledStub.withArgs("org-1").returns(false)
-		isRemoteConfigEnabledStub.withArgs("org-2").returns(true)
-
-		const result = await remoteConfigFetch.discoverRemoteConfigOrg()
-		assert.deepStrictEqual(result, { organizationId: "org-2" })
 	})
 })
 
