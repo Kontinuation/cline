@@ -2,7 +2,7 @@
  * CommandOrchestrator - Shared command execution orchestration logic.
  *
  * This module contains the common orchestration logic for command execution
- * that is shared between VSCode and Standalone terminal modes. It handles:
+ * used by the unified standalone/background runtime. It handles:
  * - Output buffering and chunking
  * - User interaction (ask/say callbacks)
  * - "Proceed While Running" behavior
@@ -59,7 +59,7 @@ export async function orchestrateCommandExecution(
 		timeoutSeconds,
 		onOutputLine,
 		onProceedWhileRunning,
-		terminalType = "vscode",
+		terminalType = "standalone",
 		suppressUserInteraction = false,
 	} = options
 

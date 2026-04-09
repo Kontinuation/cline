@@ -363,9 +363,9 @@ export interface OrchestrationOptions {
 	onProceedWhileRunning?: (existingOutput: string[]) => { logFilePath: string } | undefined
 	/**
 	 * The type of terminal being used for telemetry tracking.
-	 * Defaults to "vscode" for backward compatibility.
+	 * The unified runtime always uses the standalone terminal path.
 	 */
-	terminalType?: "vscode" | "standalone"
+	terminalType?: "standalone"
 	/**
 	 * If true, suppresses command-output ask/say UI interactions.
 	 * Output is still collected and included in the final result.

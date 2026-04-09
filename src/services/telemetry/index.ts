@@ -13,7 +13,6 @@ export type {
 	StandaloneOutputMethod,
 	TerminalOutputMethod,
 	TerminalType,
-	VscodeOutputMethod,
 } from "./TelemetryService"
 // Export the enums and types for terminal telemetry
 export {

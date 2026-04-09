@@ -437,15 +437,15 @@ The system prompt currently tells the model which shell will be used depending o
 
 Goal: delete warnings and concepts that only existed because the IDE path depended on shell integration.
 
-- [ ] Remove `no_shell_integration` from shared types if no longer needed
-- [ ] Remove `showShellIntegrationSuggestion` from `OrchestrationOptions`
-- [ ] Remove shell-integration warning message types from the shared message model if they become unreachable
-- [ ] Remove UI warning cards and suggestion CTA logic from chat rendering
-- [ ] Remove telemetry paths that only describe shell-integration failure states for command execution
+- [x] Remove `no_shell_integration` from shared types if no longer needed
+- [x] Remove `showShellIntegrationSuggestion` from `OrchestrationOptions`
+- [x] Remove shell-integration warning message types from the shared message model if they become unreachable
+- [x] Remove UI warning cards and suggestion CTA logic from chat rendering
+- [x] Remove telemetry paths that only describe shell-integration failure states for command execution
 
 ### Phase 6 status
 
-Completed by deleting the now-unused shell-integration warning/suggestion UI flows earlier in the migration, then following through by removing the remaining dead no-shell failure telemetry surface and the obsolete `waitForShellIntegration` compatibility field while retaining only the minimal terminal metadata still used by helper integrations.
+Completed by deleting the now-unused shell-integration warning/suggestion UI flows earlier in the migration, then following through by removing the remaining dead no-shell failure telemetry surface and stale telemetry/type defaults that still implied a VS Code terminal path, while retaining only the minimal terminal metadata and helper utilities still used by non-execution features such as terminal mentions and explicit terminal-opening helpers.
 
 ### Important files
 
@@ -702,7 +702,7 @@ If there are changes in standalone/runtime packaging behavior, consider:
 
 ### Verification status
 
-Automated verification so far includes regenerated proto artifacts, repo-wide typechecking, lint, the full unit suite, CLI unit/build coverage, a repaired install-script smoke test, a successful built-CLI help invocation, a successful webview test run after fixing the `totalTasksSize` regression uncovered during broader verification, and a successful `compile-standalone` build/package pass.
+Automated verification so far includes regenerated proto artifacts, repo-wide typechecking, lint, the full unit suite, CLI unit/build coverage, a repaired install-script smoke test, a successful built-CLI help invocation, a successful webview test run after fixing the `totalTasksSize` regression uncovered during broader verification, a targeted `src/integrations/terminal/CommandOrchestrator.test.ts` pass after the final telemetry/orchestrator cleanup, and a successful `compile-standalone` build/package pass.
 
 The current `npm run test:integration` command also exits successfully, but it presently reports `0 passing`, so it should be treated as an extension-host smoke launch rather than meaningful behavioral coverage for this migration.
 

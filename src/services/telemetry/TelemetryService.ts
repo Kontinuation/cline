@@ -23,12 +23,7 @@ type TelemetryCategory = "checkpoints" | "browser" | "focus_chain" | "subagents"
 /**
  * Terminal type for telemetry differentiation
  */
-export type TerminalType = "vscode" | "standalone"
-
-/**
- * VSCode-specific output capture methods
- */
-export type VscodeOutputMethod = "shell_integration" | "clipboard" | "none"
+export type TerminalType = "standalone"
 
 /**
  * Standalone-specific output capture methods
@@ -38,22 +33,13 @@ export type StandaloneOutputMethod = "child_process" | "child_process_error"
 /**
  * Combined type for terminal output methods
  */
-export type TerminalOutputMethod = VscodeOutputMethod | StandaloneOutputMethod
-
-/**
- * Enum for terminal output failure reasons
- */
-export enum TerminalOutputFailureReason {
-	TIMEOUT = "timeout",
-	CLIPBOARD_FAILED = "clipboard_failed",
-}
+export type TerminalOutputMethod = StandaloneOutputMethod
 
 /**
  * Enum for terminal user intervention actions
  */
 export enum TerminalUserInterventionAction {
 	PROCESS_WHILE_RUNNING = "process_while_running",
-	MANUAL_PASTE = "manual_paste",
 	CANCELLED = "cancelled",
 }
 
@@ -1663,13 +1649,6 @@ export class TelemetryService {
 	// Terminal telemetry methods
 
 	/**
-	 * Records terminal command execution outcomes for VSCode terminal
-	 * @param success Whether the command output was successfully captured
-	 * @param terminalType The type of terminal ("vscode")
-	 * @param method The VSCode-specific method used to capture output
-	 */
-	public captureTerminalExecution(success: boolean, terminalType: "vscode", method: VscodeOutputMethod): void
-	/**
 	 * Records terminal command execution outcomes for standalone terminal
 	 * @param success Whether the command output was successfully captured
 	 * @param terminalType The type of terminal ("standalone")
@@ -1706,9 +1685,9 @@ export class TelemetryService {
 	/**
 	 * Records when user has to intervene with terminal execution
 	 * @param action The user action
-	 * @param terminalType The type of terminal (defaults to "vscode" for backward compatibility)
+	 * @param terminalType The type of terminal
 	 */
-	public captureTerminalUserIntervention(action: TerminalUserInterventionAction, terminalType: TerminalType = "vscode") {
+	public captureTerminalUserIntervention(action: TerminalUserInterventionAction, terminalType: TerminalType = "standalone") {
 		this.capture({
 			event: TelemetryService.EVENTS.TASK.TERMINAL_USER_INTERVENTION,
 			properties: {
@@ -1721,9 +1700,9 @@ export class TelemetryService {
 	/**
 	 * Records when terminal execution hangs or gets stuck
 	 * @param stage Where the hang occurred
-	 * @param terminalType The type of terminal (defaults to "vscode" for backward compatibility)
+	 * @param terminalType The type of terminal
 	 */
-	public captureTerminalHang(stage: TerminalHangStage, terminalType: TerminalType = "vscode") {
+	public captureTerminalHang(stage: TerminalHangStage, terminalType: TerminalType = "standalone") {
 		this.capture({
 			event: TelemetryService.EVENTS.TASK.TERMINAL_HANG,
 			properties: {
