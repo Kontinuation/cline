@@ -110,6 +110,8 @@ message Secrets {
 // in src/shared/storage/state-keys.ts and use the scripts/generate-state-proto.mjs
 // script to regenerate this list.
 message Settings {
+  reserved 136, 137; // 136 was shell_integration_timeout, 137 was default_terminal_profile
+
   optional string lite_llm_base_url = 1;
   optional bool lite_llm_use_prompt_cache = 2;
   optional string anthropic_base_url = 4;
@@ -369,6 +371,7 @@ message UpdateTaskSettingsRequest {
 message UpdateSettingsRequest {
   reserved 15; // was openai_reasoning_effort (moved to mode-scoped reasoning effort)
   reserved 23; // was dictation_settings (dictation removed)
+  reserved 27; // was vscode_terminal_execution_mode (removed with background-terminal migration)
   reserved 38; // was skills_enabled (removed - now always enabled)
   reserved 8; // was shell_integration_timeout
   reserved 21; // was default_terminal_profile
@@ -393,7 +396,6 @@ message UpdateSettingsRequest {
   optional bool yolo_mode_toggled = 22;
   optional bool multi_root_enabled = 25;
   optional bool hooks_enabled = 26;
-  optional string vscode_terminal_execution_mode = 27;
   optional int32 max_consecutive_mistakes = 28;
   optional bool subagents_enabled = 29;
   optional int32 subagent_terminal_output_line_limit = 30;

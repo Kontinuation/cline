@@ -1,5 +1,4 @@
 import osModule from "node:os"
-import { getShell } from "@utils/shell"
 import osName from "os-name"
 import { getWorkspacePaths } from "@/hosts/vscode/hostbridge/workspace/getWorkspacePaths"
 import { SystemPromptSection } from "../templates/placeholders"
@@ -23,7 +22,7 @@ function getEffectiveShell(_context: SystemPromptContext): string {
 		return process.env.COMSPEC || "cmd.exe"
 	}
 
-	return process.env.SHELL || getShell() || "/bin/bash"
+	return process.env.SHELL || "/bin/bash"
 }
 
 export async function getSystemEnv(context: SystemPromptContext, isTesting = false) {
