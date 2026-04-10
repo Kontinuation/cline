@@ -23,6 +23,7 @@ export function isNextGenModelProvider(providerInfo: ApiProviderInfo): boolean {
 		"baseten",
 		"vercel-ai-gateway",
 		"deepseek",
+		"zai",
 		"oca",
 	].some((id) => providerId === id)
 }

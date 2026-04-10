@@ -192,6 +192,8 @@ const contextVariations: Array<{ name: string; override: Partial<SystemPromptCon
 const modelTestCases = [
 	{ family: ModelFamily.GENERIC, modelId: "gpt-3", providerId: "openai" },
 	{ family: ModelFamily.GLM, modelId: "glm-4.6", providerId: "zai" },
+	{ family: ModelFamily.NATIVE_NEXT_GEN, modelId: "glm-5.1", providerId: "zai" },
+	{ family: ModelFamily.NATIVE_NEXT_GEN, modelId: "glm-5.1", providerId: "openai-compatible" },
 	{ family: ModelFamily.HERMES, modelId: "hermes-4", providerId: "test" },
 	{ family: ModelFamily.DEVSTRAL, modelId: "devstral", providerId: "cline" },
 	{ family: ModelFamily.NEXT_GEN, modelId: "claude-sonnet-4", providerId: "anthropic" },

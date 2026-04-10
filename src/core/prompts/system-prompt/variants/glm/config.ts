@@ -1,7 +1,7 @@
 import { ModelFamily } from "@/shared/prompts"
 import { Logger } from "@/shared/services/Logger"
 import { ClineDefaultTool } from "@/shared/tools"
-import { isGLMModelFamily } from "@/utils/model-utils"
+import { isGLMModelFamily, isNativeToolCallingConfig } from "@/utils/model-utils"
 import { SystemPromptSection } from "../../templates/placeholders"
 import { createVariant } from "../variant-builder"
 import { validateVariant } from "../variant-validator"
@@ -17,7 +17,10 @@ export const config = createVariant(ModelFamily.GLM)
 		production: 1,
 	})
 	.matcher((context) => {
-		return isGLMModelFamily(context.providerInfo.model.id)
+		return (
+			isGLMModelFamily(context.providerInfo.model.id) &&
+			!isNativeToolCallingConfig(context.providerInfo, context.enableNativeToolCalls ?? false)
+		)
 	})
 	.template(baseTemplate)
 	.components(
