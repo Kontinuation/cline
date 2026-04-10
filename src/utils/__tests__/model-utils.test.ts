@@ -8,6 +8,7 @@ import {
 	isGLMModelFamily,
 	isGPT5ModelFamily,
 	isGptOssModelFamily,
+	isNextGenModelFamily,
 	modelDoesntSupportWebp,
 	shouldSkipReasoningForModel,
 } from "../model-utils"
@@ -170,6 +171,28 @@ describe("isGLMModelFamily", () => {
 		isGLMModelFamily("gpt-4").should.equal(false)
 		isGLMModelFamily("claude-sonnet-4").should.equal(false)
 		isGLMModelFamily("gemini-2.5-flash").should.equal(false)
+	})
+})
+
+describe("isNextGenModelFamily", () => {
+	it("should include supported GLM next-gen model IDs", () => {
+		isNextGenModelFamily("glm-5").should.equal(true)
+		isNextGenModelFamily("glm-5.1").should.equal(true)
+		isNextGenModelFamily("glm-5-turbo").should.equal(true)
+		isNextGenModelFamily("glm-4.7").should.equal(true)
+		isNextGenModelFamily("glm-4.6").should.equal(true)
+		isNextGenModelFamily("glm-4.5").should.equal(true)
+		isNextGenModelFamily("glm-4-plus").should.equal(true)
+		isNextGenModelFamily("GLM 4.7").should.equal(true)
+		isNextGenModelFamily("GLM 4.6").should.equal(true)
+		isNextGenModelFamily("GLM 4.5").should.equal(true)
+	})
+
+	it("should exclude broader GLM aliases and unverified variants", () => {
+		isNextGenModelFamily("GLM 4.6V").should.equal(false)
+		isNextGenModelFamily("z-ai/glm-4.6").should.equal(false)
+		isNextGenModelFamily("zai-org/glm-4.5").should.equal(false)
+		isNextGenModelFamily("glm 4.3").should.equal(false)
 	})
 })
 

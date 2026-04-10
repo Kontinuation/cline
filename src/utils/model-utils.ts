@@ -118,6 +118,16 @@ export function isGLMModelFamily(id: string): boolean {
 	)
 }
 
+function isNextGenGLMModelFamily(id: string): boolean {
+	const modelId = normalize(id)
+	return (
+		/^glm-5(?:$|[-.].*)/.test(modelId) ||
+		/^glm-4\.(?:5|6|7)(?:$|[-.].*)/.test(modelId) ||
+		/^glm-4-plus(?:$|[-.].*)/.test(modelId) ||
+		/^glm 4\.(?:5|6|7)(?:$|[- ].*)/.test(modelId)
+	)
+}
+
 export function isMinimaxModelFamily(id: string): boolean {
 	const modelId = normalize(id)
 	return modelId.includes("minimax")
@@ -187,7 +197,8 @@ export function isNextGenModelFamily(id: string): boolean {
 		isGemini3ModelFamily(modelId) ||
 		isNextGenOpenSourceModelFamily(modelId) ||
 		isDeepSeek32ModelFamily(modelId) ||
-		isDeepSeekNativeModelFamily(modelId)
+		isDeepSeekNativeModelFamily(modelId) ||
+		isNextGenGLMModelFamily(modelId)
 	)
 }
 
